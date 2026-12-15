@@ -139,12 +139,13 @@ function burst(){
  if(!explode||since>=0)return;
  for(const guard of guards.values()){guard.open=false;guard.closeAt=0}
  since=performance.now()/1000;music.pause();messageUntil=0;settled=false;
- playAccident();view('home');
- // 在第一根棒发射前完成取景，飞行中不自动追焦或转动。
- [yaw,pitch,zoom]=target;positionCamera(0,10,0)
+ // 停住触发时的机位，包括尚未结束的转场和环扫。
+ cameraHeld=true;
+ playAccident()
 }
 function rebuild(){
  if(since<0)return;
+ cameraHeld=false;
  silenceAccident();wake();lastShadow=-1;since=-1;coreBase.visible=false;floor.material=floorClean;rods.visible=true;
  for(const o of data)o.h=.14;
  drive.running=false;drive.duration=0;drive.mix=1;emergencyLatched=false;

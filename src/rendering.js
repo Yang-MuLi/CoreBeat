@@ -29,7 +29,7 @@ function primeDamage(){
  const r=renderer;
  r.setScissor(0,0,1,1);r.setScissorTest(true);
  try{
-  positionCamera(-1,0,0);
+  positionCamera(0);
   fx(1.61);smokeBatch.sync(1.61);
   rods.visible=false;
   r.render(world,camera)

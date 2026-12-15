@@ -211,6 +211,7 @@ function adjust(a,e){
  else setFader(a.id,a.id==='spread'&&Math.abs(v-.5)<.026?.5:v)
 }
 function view(id){
+ cameraHeld=false;
  wake();
  selected=id;orbit=id==='orbit';
  target=({home:[0,.76,1],top:[0,1.565,1.15],low:[.93,.31,.91],focus:[0,.704,1]})[id]||null
@@ -317,23 +318,26 @@ window.onkeydown=e=>{
  if(id==='rebuild')rebuild();else if(id==='home')view('home');else if(id)activate(id)
 };
 let aimZ=4,aimY=0,focusMix=0;
-function positionCamera(t,dt,sec){
- const pull=t<0?0:clamp(5-t,0,1),shake=t<0?0:.36*Math.max(0,1-t/.06);
+function positionCamera(dt){
  const ease=1-Math.exp(-dt*6);
+ if(orbit)yaw+=dt*.18;
+ if(target){
+  yaw+=Math.atan2(Math.sin(target[0]-yaw),Math.cos(target[0]-yaw))*ease;
+  pitch+=(target[1]-pitch)*ease;zoom+=(target[2]-zoom)*ease
+ }
  focusMix+=((selected==='focus'?1:0)-focusMix)*ease;
  aimZ+=((selected==='home'?4:selected==='focus'?13.62:0)-aimZ)*ease;
  aimY+=((selected==='focus'?2.05:0)-aimY)*ease;
- const angle=pitch+(Math.min(pitch,.51)-pitch)*pull;
+ const angle=pitch;
  const narrow=compactDesk();
  aimX+=((narrow&&selected==='focus'?bay*6.25:0)-aimX)*ease;
- const d=zoom*((1-focusMix)*34*fit+focusMix*Math.max(7.3,(narrow?11.6:35.7)/camera.aspect))*(1+pull*.29);
+ const d=zoom*((1-focusMix)*34*fit+focusMix*Math.max(7.3,(narrow?11.6:35.7)/camera.aspect));
  // 远景改用镜头变焦，防止相机退到封闭厂房外。
  const reach=Math.min(d,Math.min(32,36-Math.max(Math.abs(aimX),Math.abs(aimZ)))/Math.cos(angle),49/Math.sin(angle));
- const radius=Math.max(Math.cos(angle)*reach,13*pull),lift=pull*4;
+ const radius=Math.cos(angle)*reach;
  camera.zoom=reach/d;camera.updateProjectionMatrix();
- const z=aimZ*(1-pull),y=aimY+lift;
- camera.position.set(aimX+Math.sin(yaw)*radius+shake*Math.sin(sec*138),Math.sin(angle)*reach+y+shake*Math.sin(sec*101),z+Math.cos(yaw)*radius);
- camera.lookAt(aimX,y,z);
+ camera.position.set(aimX+Math.sin(yaw)*radius,Math.sin(angle)*reach+aimY,aimZ+Math.cos(yaw)*radius);
+ camera.lookAt(aimX,aimY,aimZ);
  walls.forEach(side=>side.visible=true)
 }
 // 面板失效后只保留中央的机械复原开关，所有电子显示和可操作区域一同断开。

@@ -1,5 +1,6 @@
 const stage=$('stage'),canvas=$('screen3d');
 let yaw=0,pitch=.76,zoom=1,target=[0,.76,1],orbit=false,fit=1;
+let cameraHeld=false;
 let crescendo=false,inFlight=false,irregularity=.5;
 // 过渡只控制可见行程。音频、进度条和事故计时仍使用原始播放时间。
 const drive={running:false,start:0,duration:0,mix:1,lights:new Float32Array(24)};
@@ -89,9 +90,7 @@ function animate(ms){
   const period=t<0?(ms<shadowUntil?(quality===1?50:84):Infinity):t<3.55?(lightBlast?310:180):Infinity;
   if(ms-lastShadow>period||t<0&&lastShadow<0){renderer.shadowMap.needsUpdate=true;lastShadow=ms}
  }
- if(orbit)yaw+=dt*.18;
- if(target){let k=1-Math.exp(-dt*6);yaw+=Math.atan2(Math.sin(target[0]-yaw),Math.cos(target[0]-yaw))*k;pitch+=(target[1]-pitch)*k;zoom+=(target[2]-zoom)*k}
- positionCamera(t,dt,sec);
+ positionCamera(cameraHeld?0:dt);
  if(playing){clock=music.currentTime;analyse(dt)}
 
 

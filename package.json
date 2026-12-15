@@ -9,7 +9,7 @@
   },
   "scripts": {
     "build": "node scripts/build.cjs",
-    "test": "npm run build && node tests/test-release.cjs && node tests/test-drive.cjs && node tests/test-beacons.cjs && node tests/test-trip.cjs && node tests/test-panel.cjs"
+    "test": "npm run build && node tests/test-camera.cjs && node tests/test-release.cjs && node tests/test-drive.cjs && node tests/test-beacons.cjs && node tests/test-trip.cjs && node tests/test-panel.cjs"
   },
   "dependencies": {
     "three": "0.160.1"

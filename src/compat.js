@@ -89,9 +89,8 @@ function canvasRenderer(){
   const elevate=Math.asin(clamp((camera.position.y-aimY)/distance,.16,1));
   const tilt=Math.sin(elevate),up=Math.cos(elevate);
   const scale=camera.zoom*h/(.65*distance),cx=w/2+(aimZ*sin-aimX*cos)*scale,cy=h/2-(aimZ*cos+aimX*sin)*scale*tilt+aimY*scale*up;
-  const k=scale*up,shake=t<0?0:Math.max(0,1-t/.06)*scale*.25;
-  const lift=t<0?0:clamp(4-t,0,1)*4;
-  ctx.setTransform(1,0,0,1,cx+Math.sin(now*138)*shake,cy+lift*k+Math.sin(now*93)*shake);
+  const k=scale*up;
+  ctx.setTransform(1,0,0,1,cx,cy);
   // 视角稳定时一次性缓存地坪和残骸，烟火、控制台和棒体单独逐帧更新。
   const key=(t<0||t>5.1)?[t<0,w,h,Math.round(cx*16),Math.round(cy*16),Math.round(yaw*1e4),Math.round(scale*1000),Math.round(tilt*1e4)].join('/'):''; 
   if(key&&key===cacheKey){
@@ -253,7 +252,7 @@ function canvasRenderer(){
     const angled=inFlight&&mat[j+5]<1;
     const margin=offset+(angled?3.9*scale:0);
     let drop=Math.min(3.9,height)*k;
-    if(y+drop+margin< -cy-lift*k||y-margin>h-cy-lift*k||x<-cx-margin||x>w-cx+margin)continue;
+    if(y+drop+margin< -cy||y-margin>h-cy||x<-cx-margin||x>w-cx+margin)continue;
     if(angled){
      const u=cos*mat[j+4]-sin*mat[j+6];
      const v=mat[j+5]*up-(sin*mat[j+4]+cos*mat[j+6])*tilt;
