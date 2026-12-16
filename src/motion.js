@@ -1,6 +1,5 @@
 const stage=$('stage'),canvas=$('screen3d');
 let yaw=0,pitch=.76,zoom=1,target=[0,.76,1],orbit=false,fit=1;
-let cameraHeld=false;
 let crescendo=false,inFlight=false,irregularity=.5;
 // 过渡只控制可见行程。音频、进度条和事故计时仍使用原始播放时间。
 const drive={running:false,start:0,duration:0,mix:1,lights:new Float32Array(24)};
@@ -46,7 +45,7 @@ let quality=1,loadWindow=0,frameCount=0,lastShift=0,shadowUntil=0;
 let asleep=false;
 function wake(){
  renderUntil=performance.now()+1700;
- if(asleep){asleep=false;requestAnimationFrame(animate)}
+ if(asleep){asleep=false;last=0;requestAnimationFrame(animate)}
 }
 function trackLoad(ms,elapsed,playing){
  // 只在持续慢帧时降档，交互结束或稳定播放时再恢复。
@@ -71,26 +70,27 @@ for(const type of ['play','pause','loadedmetadata','seeked','error','ended'])$('
 function animate(ms){
  if(last>0&&flatRods&&ms>renderUntil&&music.paused&&!orbit&&since<0&&ms>messageUntil+400&&!drag){asleep=true;return}
  const playing=!music.paused&&!music.ended;
- trackLoad(ms,ms-last*1000,playing);
- const sec=ms/1000,dt=Math.min(.06,sec-last);last=sec;
+ const sec=ms/1000,elapsed=last?Math.max(0,sec-last):0;last=sec;
+ const dt=Math.min(.06,elapsed);
+ // 镜头只跟随帧时间，独立于音频播放、爆炸计时和特效步长。
+ positionCamera(Math.min(.25,elapsed));
  const t=since<0?-1:Math.max(0,sec-since);
  if(t<0)updateDrive(playing,ms);
- // 只在连续慢帧时降低一次粒子密度与分辨率，爆炸结束后恢复。
+ // 高峰期沿用当前缓冲区，避免重新分配颜色、深度和多重采样缓冲。
+ if(t<0||t>3.4)trackLoad(ms,elapsed*1000,playing||orbit||!!drag);
+ else frameCount=loadWindow=0;
+ if(renderScale!==quality){renderScale=quality;resize()}
  if(t<0){slowFrames=0;lightBlast=false}
  else if(t<2.7&&!lightBlast){
-  slowFrames=dt>.036?slowFrames+1:Math.max(0,slowFrames-1);
-  lightBlast=slowFrames>=5
+  slowFrames=elapsed>.025?slowFrames+1:Math.max(0,slowFrames-1);
+  lightBlast=quality<.8||slowFrames>=3
  }
- // 在烟尘覆盖期间给填充和混合留出余量，之后恢复原分辨率。
- const scale=t>=0&&t<3.4?(lightBlast?.64:.78):quality;
- if(renderScale!==scale){renderScale=scale;resize()}
  if(renderer.shadowMap){
   renderer.shadowMap.autoUpdate=false;
   if(!flatRods||drag||ms<feedbackEnd+250||ms<renderUntil-1050)shadowUntil=ms+150;
   const period=t<0?(ms<shadowUntil?(quality===1?50:84):Infinity):t<3.55?(lightBlast?310:180):Infinity;
   if(ms-lastShadow>period||t<0&&lastShadow<0){renderer.shadowMap.needsUpdate=true;lastShadow=ms}
  }
- positionCamera(cameraHeld?0:dt);
  if(playing){clock=music.currentTime;analyse(dt)}
 
 

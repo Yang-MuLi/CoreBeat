@@ -211,7 +211,6 @@ function adjust(a,e){
  else setFader(a.id,a.id==='spread'&&Math.abs(v-.5)<.026?.5:v)
 }
 function view(id){
- cameraHeld=false;
  wake();
  selected=id;orbit=id==='orbit';
  target=({home:[0,.76,1],top:[0,1.565,1.15],low:[.93,.31,.91],focus:[0,.704,1]})[id]||null
@@ -312,8 +311,12 @@ window.onkeydown=e=>{
  if(e.repeat)return;
  if(e.code==='KeyM'){muted=!muted;volume();lastPanel=-100;return}
  if(e.code==='KeyD'&&since<0){restoreDemo();return}
- if(since>=0&&e.code!=='KeyR'&&e.code!=='Home'&&e.code!=='Escape')return;
  const id=({KeyF:'focus',KeyO:'load',KeyR:'rebuild',Home:'home',Escape:'home',Digit1:'home',Digit2:'top',Digit3:'low',Digit4:'orbit'})[e.code];
+ if(since>=0){
+  if(id==='rebuild')rebuild();
+  else if(id&&id!=='load')view(id===selected?'home':id);
+  return
+ }
  if(e.code==='Space'){e.preventDefault();toggle()}
  if(id==='rebuild')rebuild();else if(id==='home')view('home');else if(id)activate(id)
 };
@@ -338,7 +341,6 @@ function positionCamera(dt){
  camera.zoom=reach/d;camera.updateProjectionMatrix();
  camera.position.set(aimX+Math.sin(yaw)*radius,Math.sin(angle)*reach+aimY,aimZ+Math.cos(yaw)*radius);
  camera.lookAt(aimX,aimY,aimZ);
- walls.forEach(side=>side.visible=true)
 }
 // 面板失效后只保留中央的机械复原开关，所有电子显示和可操作区域一同断开。
 const deadPanel=tex(W,H,(g,w,h)=>{
@@ -369,7 +371,8 @@ function deskState(){
  for(const part of lostControls)part.visible=!broken;
  for(const key of physicalKeys.values())key.visible=!broken;
  rebuildKey.visible=broken;
- if(broken){pressed='';hover='';drag=null}
+ // 损坏的按键不再接收输入，场景拖拽和双指缩放继续。
+ if(broken){pressed='';hover='';if(drag?.a)drag=null}
 }
 const rebuildKey=new T.Group();desk.add(rebuildKey);rebuildKey.visible=false;
 bevel(rebuildKey,Bakelite,0,0,.06,4.39,1.56,.06,.057);

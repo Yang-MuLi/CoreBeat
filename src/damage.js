@@ -73,6 +73,7 @@ const cinder=tex(512,512,(g,w)=>{
 function scatter(geometry,count,kind){
  const mesh=new T.InstancedMesh(geometry,new T.MeshStandardMaterial({map:cinder,bumpMap:cinder,bumpScale:.1,roughness:.86,metalness:kind===0?.06:.52,side:T.DoubleSide}),count);
  mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false;
+ mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
  const parts=[];
  for(let i=0;i<count;i++){
   let a=rand()*tau,r=kind===1?8.6+rand()*1.8:kind===2?7.9+rand()*2:rand()**.32*12.4;
@@ -85,7 +86,7 @@ function scatter(geometry,count,kind){
   let tint=kind===0?(rand()<.42?0x817b72:0x423e37):(rand()<.72?0x5c6769:0x684b38);
   mesh.setColorAt(i,color.setHex(tint).multiplyScalar(.16+rand()*.96))
  }
- coreBase.add(mesh);wreckage.push({mesh,parts})
+ coreBase.add(mesh);wreckage.push({mesh,parts,previous:-1})
 }
 const rubble=new T.IcosahedronGeometry(1,0),rock=rubble.attributes.position;
 for(let i=0;i<rock.count;i++){
@@ -98,14 +99,21 @@ const bent=new T.BoxGeometry(1,1,1,1,1,6),pos=bent.attributes.position;
 for(let i=0;i<pos.count;i++){const z=pos.getZ(i);pos.setY(i,pos.getY(i)+4*z*z+Math.sin(z*16)*.42+pos.getX(i)*z*2)}
 bent.computeVertexNormals();scatter(bent,34,1);scatter(cube,36,2);
 function fragments(t){
- for(const {mesh,parts} of wreckage){
-  parts.forEach(({x,y,z,s,rot,delay,flight,arc,thrown},i)=>{
+ for(const batch of wreckage){
+  const {mesh,parts,previous}=batch;
+  let changed=false;
+  // 只更新还在运动的碎片。重建后第一帧重新写入所有实例。
+  for(let i=0;i<parts.length;i++){
+   const {x,y,z,s,rot,delay,flight,arc,thrown}=parts[i];
+   if(previous>=(thrown?delay+.18+flight:.36+1/3))continue;
    const u=clamp((t-delay-.18)/flight,0,1),f=thrown?1-u:0;
    dummy.position.set(x*(1-f*.56),y*(1-f)+4*arc*f*u,z*(1-f*.56));
-   dummy.rotation.set(rot[0]+5*f,rot[1]+9*f,rot[2]+2*f);
-   dummy.scale.set(...s).multiplyScalar(thrown?Math.min(1,u*14):clamp((t-.36)*3,0,1));
-   dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix)
-  });mesh.instanceMatrix.needsUpdate=true
+   dummy.rotation.set(rot[0]+5*f,rot[1]+9*f,rot[2]+2*f,'YXZ');
+   dummy.scale.set(s[0],s[1],s[2]).multiplyScalar(thrown?Math.min(1,u*14):clamp((t-.36)*3,0,1));
+   dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);changed=true
+  }
+  if(changed)mesh.instanceMatrix.needsUpdate=true;
+  batch.previous=t
  }
 }
 // 分形噪声产生有细碎边沿和明暗层次的烟团，避免单色圆形光斑。
@@ -132,20 +140,24 @@ const clouds=Array.from({length:96},(_,i)=>{
  return {p,fire,persistent,extra:!persistent&&i%3===0,a:rand()*tau,r:rand()**.5*9,d:rand(),v:rand(),source:vents[i%vents.length]}
 });
 const sparks=new T.InstancedMesh(cube,glow(0xffb04d),420);sparks.frustumCulled=false;world.add(sparks);
+sparks.instanceMatrix.setUsage(T.DynamicDrawUsage);
+// 从整个圆盘等距采样。火星的水平方向与速度在飞行中保持不变。
+const sparkPaths=Array.from({length:sparks.instanceMatrix.count},(_,i)=>{
+ const o=data[Math.floor(i*data.length/sparks.instanceMatrix.count)];
+ return {o,angle:Math.atan2(o.vx,o.vz),speed:Math.hypot(o.vx,o.vz)}
+});
 const fires=vents.slice(0,3).map(([x,z])=>{const l=new T.PointLight(0xff5819,0,5,1.6);l.position.set(x,.45,z);world.add(l);return l});
 let settled=false;
 function burst(){
  wake();
  if(!explode||since>=0)return;
  for(const guard of guards.values()){guard.open=false;guard.closeAt=0}
+ for(const batch of wreckage)batch.previous=-1;
  since=performance.now()/1000;music.pause();messageUntil=0;settled=false;
- // 停住触发时的机位，包括尚未结束的转场和环扫。
- cameraHeld=true;
  playAccident()
 }
 function rebuild(){
  if(since<0)return;
- cameraHeld=false;
  silenceAccident();wake();lastShadow=-1;since=-1;coreBase.visible=false;floor.material=floorClean;rods.visible=true;
  for(const o of data)o.h=.14;
  drive.running=false;drive.duration=0;drive.mix=1;emergencyLatched=false;
@@ -179,12 +191,11 @@ function fx(t){
   let live=0;
   for(let i=0;i<sparks.instanceMatrix.count;i++){
    if(lightBlast&&i%3===1)continue;
-   // 从整个圆盘等距采样，避免只取数组头部导致火星集中在一侧。
-   const o=data[Math.floor(i*data.length/sparks.instanceMatrix.count)],v=t-o.delay*2;
+   const {o,angle,speed}=sparkPaths[i],v=t-o.delay*2;
    if(v<0)continue;
    const x=o.x*.38+o.vx*v,z=o.z*.38+o.vz*v,y=1+o.vy*v-11*v*v;
    if(y<=0)continue;
-   dummy.position.set(x,y,z);dummy.rotation.set(0,Math.atan2(o.vx,o.vz),0);dummy.rotateX(-Math.atan2(o.vy-22*v,Math.hypot(o.vx,o.vz)));
+   dummy.position.set(x,y,z);dummy.rotation.set(-Math.atan2(o.vy-22*v,speed),angle,0,'YXZ');
    dummy.scale.set(.023,.023,.44*o.v);dummy.updateMatrix();sparks.setMatrixAt(live++,dummy.matrix)
   }sparks.count=live;sparks.instanceMatrix.needsUpdate=true
  }

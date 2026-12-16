@@ -38,7 +38,9 @@ function canvasRenderer(){
   }
   return damagedDeck
  }
- const order=[],slag=[],shaftAtlas=document.createElement('canvas');
+ const order=[],slag=[],chips=[],shaftAtlas=document.createElement('canvas');
+ const shaftColors=[0xc8d0d1,0xeeb32f,0xd16b46,0x78878f].map(tint=>
+  Array.from({length:20},(_,i)=>new T.Color(tint).multiplyScalar(i/16).getStyle()));
  let shaftKey='',unit=0,cell=0,row=0;
  // 每个色阶只绘制一次完整的棒体，逐棒根据当前行程取对应长度。
  function cacheShafts(half,tilt,up,sin,cos,hot){
@@ -59,12 +61,19 @@ function canvasRenderer(){
    g.beginPath();g.moveTo(dx[left],dy[left]);g.lineTo(dx[left],row-cell/2-1);
    g.lineTo(dx[right],row-cell/2-1);g.lineTo(dx[right],dy[right]);g.lineTo(dx[front],dy[front]);g.closePath();
    g.fillStyle=hot?'#784425':'#263032';g.fill();
-   g.fillStyle=new T.Color([0xc8d0d1,0xeeb32f,0xd16b46,0x78878f][i]).multiplyScalar(j/16).getStyle();
+   g.fillStyle=shaftColors[i][j];
    g.beginPath();g.moveTo(dx[0],dy[0]);for(let k=1;k<4;k++)g.lineTo(dx[k],dy[k]);
    g.closePath();g.fill();g.lineWidth=unit*.11;g.strokeStyle='#171c1ead';g.stroke();
    g.beginPath();g.moveTo(dx[left],dy[left]);g.lineTo(dx[front],dy[front]);g.lineWidth=unit*.095;g.strokeStyle='#eaf2fd80';g.stroke();
    g.fillStyle='#2328279c';g.fillRect(-.18*unit,-.18*unit*tilt,.36*unit,.36*unit*tilt)
   }
+ }
+ function drawChip(g,a,b,fill,edge,width){
+  g.beginPath();g.moveTo(-a,-b*.77);g.lineTo(a*.75,-b);g.lineTo(a*.88,-b*.42);g.lineTo(a,b*.72);g.lineTo(-a*.59,b);g.lineTo(-a,b*.45);g.closePath();
+  g.fillStyle=fill;g.fill();
+  g.strokeStyle='#100f0e';g.lineWidth=width;g.stroke();
+  g.beginPath();g.moveTo(-a,-b*.77);g.lineTo(a*.75,-b);g.lineTo(a,b*.72);
+  g.strokeStyle=edge;g.stroke()
  }
  function prepareRubble(){
   paintedRubble();
@@ -76,6 +85,13 @@ function canvasRenderer(){
      b.addColorStop(0,['#60625f','#868681','#614a3f','#7d6e5c','#636e72','#584639'][j]);b.addColorStop(.41,'#54524d');b.addColorStop(.44,'#312d2b');b.addColorStop(1,'#1e1c1c');
      g.fillStyle=b;g.fillRect(0,0,192,192);
      slag.push(ctx.createPattern(c,'repeat'))
+     // 环绕时地面缓存每帧失效，提前画好小碎石的纹理、轮廓和高光。
+     for(const edge of ['#72695c8c','#d95b1f']){
+      const tile=document.createElement('canvas');tile.width=tile.height=64;
+      const pen=tile.getContext('2d');pen.translate(32,32);
+      drawChip(pen,30,22.2,pen.createPattern(c,'repeat'),edge,2);
+      chips.push(tile)
+     }
     }
    }
  }
@@ -141,13 +157,14 @@ function canvasRenderer(){
      if(size<.085||Math.abs(x)+Math.abs(z)<.02)continue;
      const px=(x*cos-z*sin)*scale,py=(x*sin+z*cos)*tilt*scale-Math.max(-.55,y)*k;
      const len=scale*size,angle=parts[i].rot[1]+yaw;
-     ctx.save();ctx.translate(px,py);ctx.rotate(angle);
      const a=kind===0?len:len*.54,b=kind===0?len*.74:parts[i].s[2]*scale*.48;
-     ctx.beginPath();ctx.moveTo(-a,-b*.77);ctx.lineTo(a*.75,-b);ctx.lineTo(a*.88,-b*.42);ctx.lineTo(a,b*.72);ctx.lineTo(-a*.59,b);ctx.lineTo(-a,b*.45);ctx.closePath();
-     ctx.fillStyle=slag[i%6];ctx.fill();
-     ctx.strokeStyle='#100f0e';ctx.lineWidth=.8;ctx.stroke();
-     ctx.beginPath();ctx.moveTo(-a,-b*.77);ctx.lineTo(a*.75,-b);ctx.lineTo(a,b*.72);
-     ctx.strokeStyle=i%13?'#72695c8c':'#d95b1f';ctx.stroke();ctx.restore()
+     if(px+cx< -a-b||px+cx>w+a+b||py+cy< -a-b||py+cy>h+a+b)continue;
+     ctx.save();ctx.translate(px,py);ctx.rotate(angle);
+     if(kind===0&&len<=30){
+      const r=len*32/30;
+      ctx.drawImage(chips[2*(i%6)+(i%13?0:1)],-r,-r,2*r,2*r)
+     }else drawChip(ctx,a,b,slag[i%6],i%13?'#72695c8c':'#d95b1f',.8);
+     ctx.restore()
     }
    });
    ctx.save();ctx.scale(scale,scale*tilt);ctx.rotate(-yaw);ctx.drawImage(scars.image,-18,-18,36,36);ctx.restore();

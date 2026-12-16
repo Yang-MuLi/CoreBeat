@@ -149,8 +149,8 @@ function updateHall(t){
  intactWorks.visible=!hit;cleanRings.forEach(m=>m.visible=!hit);
  hallRuin.visible=hit;
  for(let i=0;i<4;i++){
-  brokenWalls[i].visible=hit&&i%2===0&&walls[i].visible;
-  if(hit&&i%2===0)walls[i].visible=false
+  brokenWalls[i].visible=hit&&i%2===0;
+  walls[i].visible=!brokenWalls[i].visible
  }
  key.intensity=hit?1.74:2.45;
  workLights.forEach((l,i)=>{

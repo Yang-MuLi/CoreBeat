@@ -32,11 +32,12 @@ function primeDamage(){
   positionCamera(0);
   fx(1.61);smokeBatch.sync(1.61);
   rods.visible=false;
+  rebuildKey.visible=true;
   r.render(world,camera)
  }finally{
   r.setScissorTest(false);
+  rebuildKey.visible=false;
   rods.visible=true;
-  walls.forEach(w=>w.visible=true);
   fx(-1);smokeBatch.sync(-1);
   r.shadowMap.needsUpdate=true
  }
